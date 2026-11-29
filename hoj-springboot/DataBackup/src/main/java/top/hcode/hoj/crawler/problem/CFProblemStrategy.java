@@ -9,7 +9,9 @@ import top.hcode.hoj.pojo.entity.problem.Problem;
 import top.hcode.hoj.pojo.entity.problem.Tag;
 import top.hcode.hoj.utils.CodeForcesUtils;
 import top.hcode.hoj.utils.Constants;
+import top.hcode.hoj.utils.FlareSolverrClient;
 
+import java.io.IOException;
 import java.net.HttpCookie;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -62,28 +64,45 @@ public class CFProblemStrategy extends ProblemStrategy {
             throw new IllegalArgumentException("Codeforces: Incorrect problem id format!");
         }
 
-        HttpRequest request = HttpRequest.get(getProblemUrl(contestId, problemNum))
-                .header("cookie", "RCPC=" + CodeForcesUtils.getRCPC())
-                .timeout(20000);
-        if (cookies != null) {
-            request.cookie(cookies);
-        }
-        String html = request.execute().body();
-        // 重定向失效，更新RCPC
-        if (html.contains("Redirecting... Please, wait.")) {
-            List<String> list = ReUtil.findAll("[a-z0-9]+[a-z0-9]{31}", html, 0, new ArrayList<>());
-            CodeForcesUtils.updateRCPC(list);
-            html = HttpRequest.get(getProblemUrl(contestId, problemNum))
+        String problemUrl = getProblemUrl(contestId, problemNum);
+        String html;
+        if (FlareSolverrClient.isEnabled()) {
+            // CF 题面对非浏览器客户端强制 Cloudflare 人机挑战，经由 FlareSolverr 边车取页
+            html = FlareSolverrClient.fetchHtml(problemUrl);
+        } else {
+            HttpRequest request = HttpRequest.get(problemUrl)
                     .header("cookie", "RCPC=" + CodeForcesUtils.getRCPC())
-                    .timeout(20000)
-                    .execute()
-                    .body();
+                    .timeout(20000);
+            if (cookies != null) {
+                request.cookie(cookies);
+            }
+            html = request.execute().body();
+            // 重定向失效，更新RCPC
+            if (html.contains("Redirecting... Please, wait.")) {
+                List<String> list = ReUtil.findAll("[a-z0-9]+[a-z0-9]{31}", html, 0, new ArrayList<>());
+                CodeForcesUtils.updateRCPC(list);
+                html = HttpRequest.get(problemUrl)
+                        .header("cookie", "RCPC=" + CodeForcesUtils.getRCPC())
+                        .timeout(20000)
+                        .execute()
+                        .body();
+            }
+            if (html.contains("Just a moment") || html.contains("cf_chl_opt")) {
+                throw new IOException("获取 Codeforces 题面被 Cloudflare 拦截，"
+                        + "请部署 FlareSolverr 边车并配置 codeforces.flaresolverr.url 后重试");
+            }
+        }
+
+        // 题目不存在（如乱输题号）时 CF 返回错误页，提前给出可读错误而非后续解析 NPE
+        if (!html.contains("class=\"problem-statement\"")) {
+            throw new IOException("解析 Codeforces 题面失败（题目 " + problemId + " 可能不存在，或页面结构已变更）");
         }
 
         Problem info = new Problem();
         info.setProblemId(getJudgeName() + "-" + problemId);
 
-        info.setTitle(ReUtil.get("<div class=\"title\">\\s*" + problemNum + "\\. ([\\s\\S]*?)</div>", html, 1).trim());
+        // 2024 起 CF 题面标题由 “1000A. xxx” 变为 “A. xxx”，(?:\d+)? 兼容两种
+        info.setTitle(ReUtil.get("<div class=\"title\">\\s*(?:\\d+)?" + problemNum + "\\. ([\\s\\S]*?)</div>", html, 1).trim());
 
         String timeLimitStr = ReUtil.get("</div>\\s*([\\d\\.]+) (seconds?|s)\\s*</div>", html, 1);
         if (StringUtils.isEmpty(timeLimitStr)) {
@@ -145,9 +164,10 @@ public class CFProblemStrategy extends ProblemStrategy {
         }
         info.setOutput(outputDesc);
 
-        List<String> inputExampleList = ReUtil.findAll(Pattern.compile("<div class=\"input\">\\s*<div class=\"title\">\\s*Input\\s*</div>\\s*<pre>([\\s\\S]*?)</pre>\\s*</div>"), html, 1);
+        // 2024 起 CF 样例的 title div 内新插入 Copy 按钮，pre 带 id 属性，(?:...)? 与 [^>]* 兼容新旧
+        List<String> inputExampleList = ReUtil.findAll(Pattern.compile("<div class=\"input\">\\s*<div class=\"title\">\\s*Input(?:<div[^>]*>[\\s\\S]*?</div>)?\\s*</div>\\s*<pre[^>]*>([\\s\\S]*?)</pre>\\s*</div>"), html, 1);
 
-        List<String> outputExampleList = ReUtil.findAll(Pattern.compile("<div class=\"output\">\\s*<div class=\"title\">\\s*Output\\s*</div>\\s*<pre>([\\s\\S]*?)</pre>\\s*</div>"), html, 1);
+        List<String> outputExampleList = ReUtil.findAll(Pattern.compile("<div class=\"output\">\\s*<div class=\"title\">\\s*Output(?:<div[^>]*>[\\s\\S]*?</div>)?\\s*</div>\\s*<pre[^>]*>([\\s\\S]*?)</pre>\\s*</div>"), html, 1);
 
 
         StringBuilder sb = new StringBuilder();

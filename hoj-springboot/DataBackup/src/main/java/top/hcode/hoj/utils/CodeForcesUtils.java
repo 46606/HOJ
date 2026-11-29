@@ -32,6 +32,13 @@ public class CodeForcesUtils {
     }
 
     public static void updateRCPC(List<String> list) {
+        // CF 挂 Cloudflare 挑战后页面抠不到 token，直连模式这里拿到的是空列表，
+        // 原样 get(0) 会抛 IndexOutOfBoundsException 导致导入报“获取题目详情失败”
+        if (list == null || list.size() < 3) {
+            log.error("CodeForcesUtils.updateRCPC: 未能从 CF 页面获取到 cookie token"
+                    + "（页面可能被 Cloudflare 拦截或结构已变更），如需抓取请配置 codeforces.flaresolverr.url");
+            return;
+        }
 
         ScriptEngine se = new ScriptEngineManager().getEngineByName("javascript");
         Bindings bindings = se.createBindings();
