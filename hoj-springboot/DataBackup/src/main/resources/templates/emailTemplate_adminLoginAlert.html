@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh" xmlns:th=http://www.thymeleaf.org>
+    <head>
+        <meta charset="UTF-8">
+        <title>[[${OJ_SHORT_NAME}]]安全告警：检测到针对admin账号的登录尝试</title>
+    </head>
+    <body>
+        <div style="background: white;
+               width: 100%;
+               max-width: 800px;
+               margin: auto auto;
+               border-radius: 5px;
+               border:#FF779A 1px solid;
+               overflow: hidden;
+               -webkit-box-shadow: 0px 0px 20px 0px rgba(0, 0, 0, 0.12);
+               box-shadow: 0px 0px 20px 0px rgba(0, 0, 0, 0.18);">
+            <header style="overflow: hidden;">
+                <center>
+                    <img style="width:100%;z-index: 666;"
+                         th:src="${EMAIL_BACKGROUND_IMG}">
+                </center>
+            </header>
+            <div style="padding: 5px 20px; ">
+                <p style=" position: relative;
+                 color: white;
+                 float: left;
+                 z-index: 999;
+                 background: #FF779A;
+                 padding: 5px 30px;
+                 margin: -25px auto 0 ;
+                 box-shadow: 5px 5px 5px rgba(0, 0, 0, 0.30) ">
+                    Dear Super Admin
+                </p>
+                <br>
+                <center>
+                    <h3>
+                        来自 <span style=" text-decoration: none;color: #FF779A;" th:text="${OJ_SHORT_NAME}"></span> 的安全告警
+                    </h3>
+                    <p style="text-indent:2em;">
+                        检测到针对 <b>admin</b> 账号的登录尝试（每日至多一封，24小时窗口内的后续尝试不重复发送）：
+                    </p>
+                    <div style="background: #fafafa;box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);margin:20px 0px;padding:15px;border-radius:5px;font-size:14px;color:#555555; ">
+                        <table style="width:100%;text-align:left;border-collapse:collapse;">
+                            <tr><td style="padding:4px 8px;color:#999;width:7em;">尝试时间</td><td style="padding:4px 8px;">[[${TIME}]]</td></tr>
+                            <tr><td style="padding:4px 8px;color:#999;">登录入口</td><td style="padding:4px 8px;">[[${SOURCE}]]</td></tr>
+                            <tr><td style="padding:4px 8px;color:#999;">来源 IP</td><td style="padding:4px 8px;font-weight:bolder;color:#FF779A;">[[${IP}]]</td></tr>
+                            <tr><td style="padding:4px 8px;color:#999;">结果</td><td style="padding:4px 8px;font-weight:bolder;">[[${RESULT}]]</td></tr>
+                            <tr><td style="padding:4px 8px;color:#999;vertical-align:top;">User-Agent</td><td style="padding:4px 8px;word-break:break-all;font-size:12px;">[[${UA}]]</td></tr>
+                        </table>
+                    </div>
+                    <p style="text-indent:2em;color:#888;font-size:13px;">
+                        若这不是您本人或您团队成员的操作，请尽快修改 admin 密码并检查后台操作日志与登录 IP 白名单配置。
+                    </p>
+                    &nbsp; &nbsp;
+
+                    <br>
+                    <div style=" text-align: center; ">
+                        <a style="text-transform: uppercase;
+                               text-decoration: none;
+                               font-size: 14px;
+                               background: #FF779A;
+                               color: #FFFFFF;
+                               padding: 10px;
+                               display: inline-block;
+                               border-radius: 5px;
+                               margin: 10px auto 0;"
+                           target="_blank" th:href="${OJ_URL}" rel="noopener" th:text="${OJ_SHORT_NAME}+'｜传送门🚪'"></a>
+                    </div>
+                </center>
+            </div>
+        </div>
+    </body>
+</html>

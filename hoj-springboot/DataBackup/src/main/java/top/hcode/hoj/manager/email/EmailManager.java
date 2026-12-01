@@ -39,6 +39,9 @@ public class EmailManager {
     @Autowired
     private NacosSwitchConfig nacosSwitchConfig;
 
+    @Autowired
+    private top.hcode.hoj.utils.RedisUtils redisUtils;
+
     /**
      * @MethodName getMailSender
      * @Params * @param
@@ -255,4 +258,53 @@ public class EmailManager {
         }
     }
 
+
+    /**
+     * @param source   登录入口描述
+     * @param ip       尝试来源 IP
+     * @param ua       尝试来源 User-Agent
+     * @param result   本次尝试结果
+     * @param lockRid  24h 去重锁的持有标识，发送失败时凭它释放锁以便下次尝试重试
+     * @MethodName sendAdminLoginAlert
+     * @Description admin 账号被尝试登录时发给 SMTP 配置邮箱的安全告警邮件（异步）。
+     */
+    @Async
+    public void sendAdminLoginAlert(String source, String ip, String ua, String result, String lockRid) {
+        JavaMailSenderImpl mailSender = getMailSender();
+        MimeMessage mimeMessage = mailSender.createMimeMessage();
+        try {
+            MimeMessageHelper mimeMessageHelper = new MimeMessageHelper(mimeMessage, true);
+            Context context = new Context();
+            WebConfig webConfig = nacosSwitchConfig.getWebConfig();
+            context.setVariable(Constants.Email.OJ_NAME.name(), UnicodeUtil.toString(webConfig.getName()));
+            context.setVariable(Constants.Email.OJ_SHORT_NAME.name(), UnicodeUtil.toString(webConfig.getShortName()));
+            context.setVariable(Constants.Email.OJ_URL.name(), webConfig.getBaseUrl());
+            context.setVariable(Constants.Email.EMAIL_BACKGROUND_IMG.name(), webConfig.getEmailBGImg());
+            context.setVariable("TIME", new DateTime(new Date()).toString());
+            context.setVariable("SOURCE", source);
+            context.setVariable("IP", ip);
+            context.setVariable("UA", ua);
+            context.setVariable("RESULT", result);
+
+            String emailContent = templateEngine.process("emailTemplate_adminLoginAlert", context);
+
+            mimeMessageHelper.setSubject("【安全告警】" + UnicodeUtil.toString(webConfig.getShortName()) + " admin账号登录尝试");
+            mimeMessageHelper.setText(emailContent, true);
+            // 收件人 = SMTP 设置中的邮箱本身
+            mimeMessageHelper.setTo(webConfig.getEmailUsername());
+            mimeMessageHelper.setFrom(webConfig.getEmailUsername());
+            mailSender.send(mimeMessage);
+            log.warn("已向SMTP邮箱发送admin登录尝试告警: {} | {} | {}", source, ip, result);
+        } catch (Exception e) {
+            log.error("admin登录告警邮件发送失败------------>{}", e.getMessage());
+            // 发送失败：若锁仍属于本次尝试，释放之，让下一次尝试可以重试
+            try {
+                if (lockRid != null && lockRid.equals(redisUtils.get(top.hcode.hoj.manager.oj.AdminLoginAlertManager.ALERT_LOCK_KEY))) {
+                    redisUtils.del(top.hcode.hoj.manager.oj.AdminLoginAlertManager.ALERT_LOCK_KEY);
+                }
+            } catch (Exception ignore) {
+                log.warn("释放admin告警锁失败(忽略) --> {}", ignore.getMessage());
+            }
+        }
+    }
 }

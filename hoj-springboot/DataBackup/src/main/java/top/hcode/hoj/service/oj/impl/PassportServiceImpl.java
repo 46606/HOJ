@@ -6,6 +6,7 @@ import top.hcode.hoj.common.exception.StatusFailException;
 import top.hcode.hoj.common.exception.StatusForbiddenException;
 import top.hcode.hoj.common.result.CommonResult;
 import top.hcode.hoj.common.result.ResultStatus;
+import top.hcode.hoj.manager.oj.AdminLoginAlertManager;
 import top.hcode.hoj.manager.oj.PassportManager;
 import top.hcode.hoj.pojo.dto.ApplyResetPasswordDTO;
 import top.hcode.hoj.pojo.dto.LoginDTO;
@@ -30,11 +31,17 @@ public class PassportServiceImpl implements PassportService {
     @Resource
     private PassportManager passportManager;
 
+    @Resource
+    private AdminLoginAlertManager adminLoginAlertManager;
+
     @Override
     public CommonResult<UserInfoVO> login(LoginDTO loginDto, HttpServletResponse response, HttpServletRequest request) {
         try {
-            return CommonResult.successResponse(passportManager.login(loginDto, response, request));
+            UserInfoVO userInfoVo = passportManager.login(loginDto, response, request);
+            adminLoginAlertManager.fireIfAdmin(loginDto.getUsername(), "用户端登录(/api/login)", "密码正确，登录成功！");
+            return CommonResult.successResponse(userInfoVo);
         } catch (StatusFailException e) {
+            adminLoginAlertManager.fireIfAdmin(loginDto.getUsername(), "用户端登录(/api/login)", "已拒绝：" + e.getMessage());
             return CommonResult.errorResponse(e.getMessage());
         }
     }
