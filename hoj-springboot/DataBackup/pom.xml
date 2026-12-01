@@ -131,6 +131,25 @@
             <artifactId>hutool-all</artifactId>
         </dependency>
 
+        <!-- 部署站定制：密码 argon2id 慢哈希（含 linux/mac/windows 原生库，经 JNA 加载） -->
+        <dependency>
+            <groupId>de.mkammerer</groupId>
+            <artifactId>argon2-jvm</artifactId>
+            <version>2.11</version>
+        </dependency>
+        <!-- argon2-jvm 需要 Native.load（JNA5+）；oshi-core 5.6.1 亦要求 JNA5.5+，
+             BOM 默认锁定的 4.5.2 过旧，显式提升版本覆盖管理 -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>5.17.0</version>
+        </dependency>
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna-platform</artifactId>
+            <version>5.17.0</version>
+        </dependency>
+
         <dependency>
             <groupId>com.github.oshi</groupId>
             <artifactId>oshi-core</artifactId>
